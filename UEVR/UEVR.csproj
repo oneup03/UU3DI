@@ -10,7 +10,7 @@
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
     <Product>$(AssemblyName)</Product>
     <Authors>praydog</Authors>
-    <AssemblyName>UEVRInjector</AssemblyName>
+    <AssemblyName>UU3DInjector</AssemblyName>
     <PublishSingleFile>true</PublishSingleFile>
     <SelfContained>false</SelfContained>
     <PackageProjectUrl>https://github.com/praydog/uevr-frontend</PackageProjectUrl>

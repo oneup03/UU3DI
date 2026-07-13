@@ -13,7 +13,7 @@
         Background="#FF1A1B1C"
         FontFamily="{DynamicResource MaterialDesignFont}"
         mc:Ignorable="d"
-        Title="UEVR"
+        Title="UU3D - Unreal Universal 3D Injector"
         Closing="MainWindow_Closing" Loaded="MainWindow_Loaded"
         SizeToContent="WidthAndHeight" ResizeMode="NoResize" Icon="/UEVR2.png"
         WindowStartupLocation="CenterScreen"
@@ -33,7 +33,7 @@
                 </Style>
             </Border.Style>
             <DockPanel Height="30">
-                <TextBlock Text="{Binding Title, RelativeSource={RelativeSource FindAncestor, AncestorType=Window}}"
+                <TextBlock Text="UU3D"
                        VerticalAlignment="Center"
                        Margin="25,0,0,0"
                        FontWeight="Bold"
@@ -147,8 +147,6 @@
                             <ComboBox x:Name="m_processListBox" DropDownOpened="ComboBox_DropDownOpened" SelectionChanged="ComboBox_SelectionChanged" VerticalAlignment="Top" MinWidth="500"/>
                             <Button x:Name="m_injectButton" Content="Inject" Click="Inject_Clicked"/>
                             <StackPanel Orientation="Horizontal">
-                                <RadioButton x:Name="m_openvrRadio" Content="OpenVR"/>
-                                <RadioButton x:Name="m_openxrRadio" Content="OpenXR"/>
                                 <StackPanel Orientation="Horizontal">
                                     <ToggleButton x:Name="m_nullifyVRPluginsCheckbox" HorizontalAlignment="Left"/>
                                     <TextBlock TextWrapping="Wrap" Text="Nullify VR Plugins"/>

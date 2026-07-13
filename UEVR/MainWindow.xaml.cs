@@ -207,8 +207,6 @@ namespace UEVR {
             }
 
             FillProcessList();
-            m_openvrRadio.IsChecked = m_mainWindowSettings.OpenVRRadio;
-            m_openxrRadio.IsChecked = m_mainWindowSettings.OpenXRRadio;
             m_nullifyVRPluginsCheckbox.IsChecked = m_mainWindowSettings.NullifyVRPluginsCheckbox;
             m_ignoreFutureVDWarnings = m_mainWindowSettings.IgnoreFutureVDWarnings;
             m_focusGameOnInjectionCheckbox.IsChecked = m_mainWindowSettings.FocusGameOnInjection;
@@ -328,17 +326,12 @@ namespace UEVR {
                         }
                     }
 
-                    string runtimeName;
+                    // UU3D always runs the 3D Display (flat3d) runtime — the backend
+                    // provides the runtime itself, so no VR API DLL is injected.
+                    string runtimeName = "flat3d";
+                    bool needsRuntimeDll = false;
 
-                    if (m_openvrRadio.IsChecked == true) {
-                        runtimeName = "openvr_api.dll";
-                    } else if (m_openxrRadio.IsChecked == true) {
-                        runtimeName = "openxr_loader.dll";
-                    } else {
-                        runtimeName = "openvr_api.dll";
-                    }
-
-                    if (Injector.InjectDll(process.Id, runtimeName)) {
+                    if (!needsRuntimeDll || Injector.InjectDll(process.Id, runtimeName)) {
                         InitializeConfig(process.ProcessName);
 
                         try {
@@ -598,8 +591,6 @@ namespace UEVR {
         }
 
         private void MainWindow_Closing(object sender, System.ComponentModel.CancelEventArgs e) {
-            m_mainWindowSettings.OpenXRRadio = m_openxrRadio.IsChecked == true;
-            m_mainWindowSettings.OpenVRRadio = m_openvrRadio.IsChecked == true;
             m_mainWindowSettings.NullifyVRPluginsCheckbox = m_nullifyVRPluginsCheckbox.IsChecked == true;
             m_mainWindowSettings.IgnoreFutureVDWarnings = m_ignoreFutureVDWarnings;
             m_mainWindowSettings.FocusGameOnInjection = m_focusGameOnInjectionCheckbox.IsChecked == true;
@@ -1045,15 +1036,10 @@ namespace UEVR {
                 return;
             }
 
-            string runtimeName;
-
-            if (m_openvrRadio.IsChecked == true) {
-                runtimeName = "openvr_api.dll";
-            } else if (m_openxrRadio.IsChecked == true) {
-                runtimeName = "openxr_loader.dll";
-            } else {
-                runtimeName = "openvr_api.dll";
-            }
+            // UU3D always runs the 3D Display (flat3d) runtime — the backend
+            // provides the runtime itself, so no VR API DLL is injected.
+            string runtimeName = "flat3d";
+            bool needsRuntimeDll = false;
 
             if (m_nullifyVRPluginsCheckbox.IsChecked == true) {
                 IntPtr nullifierBase;
@@ -1066,7 +1052,7 @@ namespace UEVR {
                 }
             }
 
-            if (Injector.InjectDll(process.Id, runtimeName)) {
+            if (!needsRuntimeDll || Injector.InjectDll(process.Id, runtimeName)) {
                 try {
                     if (m_currentConfig != null) {
                         if (m_currentConfig["Frontend_RequestedRuntime"] != runtimeName) {
