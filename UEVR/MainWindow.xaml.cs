@@ -79,14 +79,12 @@ namespace UEVR {
     enum RenderingMethod {
         [Description("Native Stereo")]
         NativeStereo = 0,
-        [Description("Synced Sequential")]
+        [Description("Synchronized Sequential")]
         SyncedSequential = 1,
         [Description("Alternating/AFR")]
         Alternating = 2,
-        [Description("Synthetic Stereo (DIBR, Experimental)")]
-        SyntheticDibr = 3,
-        [Description("Synthetic Stereo (DIBR Single View, Experimental)")]
-        SyntheticDibrSingleView = 4
+        [Description("Alternate Frame Warping")]
+        AlternateFrameWarping = 3
     };
 
     enum SyncedSequentialMethods {
@@ -98,10 +96,9 @@ namespace UEVR {
 
         public static Dictionary<string, string> RenderingMethodValues = new Dictionary<string, string>(){
             {"0", "Native Stereo" },
-            {"1", "Synced Sequential" },
+            {"1", "Synchronized Sequential" },
             {"2", "Alternating/AFR" },
-            {"3", "Synthetic Stereo (DIBR, Experimental)" },
-            {"4", "Synthetic Stereo (DIBR Single View, Experimental)" }
+            {"3", "Alternate Frame Warping" }
         };
 
         public static Dictionary<string, string> SyncedSequentialMethodValues = new Dictionary<string, string>(){
@@ -127,10 +124,9 @@ namespace UEVR {
     class GameSettingTooltips {
         public static string VR_RenderingMethod =
         "Native Stereo: The default, most performant, and best looking rendering method (when it works). Runs through the native UE stereo pipeline. Can cause rendering bugs or crashes on some games.\n" +
-        "Synced Sequential: A form of AFR. Can fix many rendering bugs. It is fully synchronized with none of the usual AFR artifacts. Causes TAA/temporal effect ghosting.\n" +
+        "Synchronized Sequential: A form of AFR. Can fix many rendering bugs. It is fully synchronized with none of the usual AFR artifacts. Causes TAA/temporal effect ghosting.\n" +
         "Alternating/AFR: The most basic form of AFR with all of the usual desync/artifacts. Should generally not be used unless the other two are causing issues.\n" +
-        "Synthetic Stereo (DIBR, Experimental): Uses the scene depth buffer to synthesize the right eye from the left image. D3D12 only; works with OpenXR headsets and the 3D Display runtime. Incompatible with Native Stereo Fix, 2D screen mode, and compatibility rendering modes. UE5 titles trace RDG depth candidates before enabling synthesis.\n" +
-        "Synthetic Stereo (DIBR Single View, Experimental): D3D12 only; works with OpenXR headsets and the 3D Display runtime. After it validates the scene family and ordinary DIBR output, it renders one engine view and synthesizes the other (~2x performance). It automatically falls back to two engine views when validation fails.";
+        "Alternate Frame Warping: Renders one eye per frame and reprojects the other from color + depth + motion vectors (near-2x scene performance with same-game-state eyes). D3D12 only; motion vectors come from DLSS (enable it in-game) with a raw-buffer fallback. Requires the real PDAFWPlugin.dll next to UEVRBackend.dll - without it, falls back to plain AFR. Warms up for ~90 frames as Synchronized Sequential after switching; warp artifacts are tunable in the Unreal tab (Framewarp Mode, Ghosting Fix).";
 
         public static string VR_SyncedSequentialMethod =
         "Requires \"Synced Sequential\" rendering to be enabled.\n" +
