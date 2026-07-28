@@ -106,9 +106,79 @@ namespace UEVR {
             {"1", "Skip Draw" },
         };
 
+        public static Dictionary<string, string> Flat3DOutputModeValues = new Dictionary<string, string>(){
+            {"0", "Side by Side" },
+            {"1", "Top and Bottom" },
+            {"2", "Row Interlaced" },
+            {"3", "Column Interlaced" },
+            {"4", "Checkerboard" },
+            {"5", "LeiaSR (SR display)" },
+            {"6", "Frame Packed 720p60" },
+            {"7", "Frame Packed 1080p24" },
+            {"8", "Frame Packed 1080p60" },
+            {"9", "Dual Display" },
+            {"10", "Dual Display (Flip)" },
+            {"11", "Katanga (VR shared texture)" },
+            {"12", "Anaglyph Red/Cyan" },
+            {"13", "Anaglyph Red/Cyan (Dubois)" },
+            {"14", "Anaglyph Red/Cyan (Deghosted)" },
+            {"15", "Anaglyph Red/Cyan (Compromise)" },
+            {"16", "Anaglyph Green/Magenta" },
+            {"17", "Anaglyph Green/Magenta (Dubois)" },
+            {"18", "Anaglyph Green/Magenta (Deghosted)" },
+            {"19", "Anaglyph Blue/Amber" },
+        };
+
+        public static Dictionary<string, string> Flat3DRenderResolutionValues = new Dictionary<string, string>(){
+            {"0", "Auto (In-Game Resolution)" },
+            {"1", "100% of Display" },
+            {"2", "75% of Display" },
+            {"3", "67% of Display" },
+            {"4", "50% of Display" },
+            {"5", "33% of Display" },
+        };
+
+        public static Dictionary<string, string> Flat3DVSyncValues = new Dictionary<string, string>(){
+            {"0", "Use In-Game Setting" },
+            {"1", "Force On" },
+            {"2", "No-Tear Fast" },
+        };
+
+        public static Dictionary<string, string> Flat3DCrosshairModeValues = new Dictionary<string, string>(){
+            {"0", "Off" },
+            {"1", "Game Crosshair" },
+            {"2", "Laser Sight" },
+        };
+
+        public static Dictionary<string, string> Flat3DCursorModeValues = new Dictionary<string, string>(){
+            {"0", "None" },
+            {"1", "GUI Depth" },
+            {"2", "Geometry (Under Cursor)" },
+        };
+
+        public static Dictionary<string, string> Flat3DHUDDepthModeValues = new Dictionary<string, string>(){
+            {"0", "Flat (GUI Depth)" },
+            {"1", "Depth-Adaptive (Auto-Classified)" },
+            {"2", "World Markers (Auto-Detected)" },
+        };
+
+        public static Dictionary<string, string> Flat3DDepthSourceValues = new Dictionary<string, string>(){
+            {"0", "Per-Draw Capture (Default)" },
+            {"1", "Engine Pool (SceneDepthZ)" },
+            {"2", "DSV Observer (D3D12)" },
+            {"3", "DLSS Depth" },
+        };
+
         public static Dictionary<string, Dictionary<string, string>> KeyEnums = new Dictionary<string, Dictionary<string, string>>() {
             { "VR_RenderingMethod", RenderingMethodValues },
             { "VR_SyncedSequentialMethod", SyncedSequentialMethodValues },
+            { "VR_Flat3D_OutputMode", Flat3DOutputModeValues },
+            { "VR_Flat3D_RenderResolution", Flat3DRenderResolutionValues },
+            { "VR_Flat3D_VSyncOverride", Flat3DVSyncValues },
+            { "VR_Flat3D_CrosshairMode", Flat3DCrosshairModeValues },
+            { "VR_Flat3D_CursorMode", Flat3DCursorModeValues },
+            { "VR_Flat3D_HUDDepthMode", Flat3DHUDDepthModeValues },
+            { "VR_Flat3D_DepthSource", Flat3DDepthSourceValues },
         };
     };
 
@@ -133,9 +203,60 @@ namespace UEVR {
         "Skip Tick: Skips the engine tick on the next frame. Usually works well but sometimes causes issues.\n" +
         "Skip Draw: Skips the viewport draw on the next frame. Works with least issues but particle effects can play slower in some cases.\n";
 
+        public static string VR_Flat3D_OutputMode =
+        "How the stereo pair is packed into the screen image.\n" +
+        "Side by Side / Top and Bottom: for 3D TVs/projectors set to that mode, and most VR video players.\n" +
+        "Row/Column Interlaced, Checkerboard: passive 3D displays. Drawn in real display pixels - run borderless fullscreen at the display's native resolution or the pattern breaks.\n" +
+        "LeiaSR: glasses-free Leia/Dimenco panels (needs a running SRService; falls back to Side by Side).\n" +
+        "Frame Packed 720p60/1080p24/1080p60: HDMI 1.4 '3D' for 3D TVs - emits Top-and-Bottom with the blanking gap and auto-applies the matching display timing.\n" +
+        "Dual Display (Flip): one eye to each of two side-by-side monitors (Flip mirrors the left eye).\n" +
+        "Katanga: publishes the pair as a shared texture for VR/Frame-Sequential viewers; forces a normal window.\n" +
+        "Anaglyph (Red/Cyan, Green/Magenta, Blue/Amber + Dubois/Deghosted/Compromise): colored 3D glasses on any screen.";
+
+        public static string VR_Flat3D_RenderResolution =
+        "Per-eye 3D render resolution as a fraction of the display's native size (output is always held at native). Lower it to cut GPU cost without breaking interlaced/checkerboard modes.\n" +
+        "Auto: keep the game's own requested resolution.";
+
+        public static string VR_Flat3D_VSyncOverride =
+        "No-Tear Fast (default): overrides the game's VSync - presents run uncapped at interval 0 with the tearing flag stripped, so a flip-model (DX12) swapchain still flips on vblank only. Tear-free AND both eyes of an AFR-family pair land every refresh. t.MaxFPS auto-caps at 2x refresh under Synced/AFR/AFW, 1x under Native.\n" +
+        "Force On: classic tear-free vsync at the display rate.\n" +
+        "Use In-Game Setting: leave the game's vsync alone.\n" +
+        "(DX11 exclusive-fullscreen can still tear at interval 0 - use Force On there, or run borderless windowed.)";
+
+        public static string VR_Flat3D_DepthSource =
+        "Scene-depth source for Adaptive Crosshair, HUD Depth, and Auto-Convergence.\n" +
+        "Per-Draw Capture (default): safe API-level capture; works on most titles but is blind to depth allocated once at load (features stay flat there).\n" +
+        "Engine Pool (SceneDepthZ): reads the engine's own scene depth; fixes load-time-depth titles (e.g. SMT V: Vengeance) but installs an engine hook that crashes a few games (e.g. Jedi: Survivor). Enable per-game.\n" +
+        "DSV Observer (D3D12 only): watches depth-stencil views at the API level, no engine hook (safe where Engine Pool crashes), sees depth allocated at any time.\n" +
+        "DLSS Depth (D3D12 only): snapshots the exact depth the game feeds DLSS (needs in-game DLSS on); the natural choice with Alternate Frame Warping.";
+
+        public static string VR_Flat3D_HUDDepthMode =
+        "Depth handling for the game's 2D UI.\n" +
+        "Flat (GUI Depth): the whole UI sits on one plane at GUI Depth.\n" +
+        "Depth-Adaptive (Auto-Classified): UI that moves with the camera (waypoints, nameplates) is placed at the scene depth beneath it while static HUD stays flat. Needs a working scene depth source.\n" +
+        "World Markers (Auto-Detected): hooks the engine's world-to-screen projection and puts UI at each marker's true 3D position (coverage depends on the game).";
+
+        public static string VR_Flat3D_CrosshairMode =
+        "Off: no crosshair handling.\n" +
+        "Game Crosshair: re-projects the game's own reticle to the aimed depth (extracts a small region of its UI).\n" +
+        "Laser Sight: a separate depth-aware dot, classic 3D-Vision style.";
+
+        public static string VR_Flat3D_CursorMode =
+        "Replaces the flat system cursor (which the OS draws at screen depth in one eye only) with a proper per-eye cursor when the game shows one.\n" +
+        "None: leave the cursor alone.\n" +
+        "GUI Depth: at the UI plane.\n" +
+        "Geometry (Under Cursor): lands on the scene surface under the tip (needs a scene depth source; falls back to GUI depth over full-screen menus).";
+
         public static Dictionary<string, string> Entries = new Dictionary<string, string>() {
             { "VR_RenderingMethod", VR_RenderingMethod },
             { "VR_SyncedSequentialMethod", VR_SyncedSequentialMethod },
+            { "VR_Flat3D_OutputMode", VR_Flat3D_OutputMode },
+            { "VR_Flat3D_RenderResolution", VR_Flat3D_RenderResolution },
+            { "VR_Flat3D_VSyncOverride", VR_Flat3D_VSyncOverride },
+            { "VR_Flat3D_DepthSource", VR_Flat3D_DepthSource },
+            { "VR_Flat3D_HUDDepthMode", VR_Flat3D_HUDDepthMode },
+            { "VR_Flat3D_CrosshairMode", VR_Flat3D_CrosshairMode },
+            { "VR_Flat3D_CursorMode", VR_Flat3D_CursorMode },
         };
     }
 
