@@ -534,7 +534,7 @@ namespace UEVR {
         private string GetGlobalDir() {
             string directory = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
 
-            directory += "\\UnrealVRMod";
+            directory += "\\UU3D";
 
             if (!System.IO.Directory.Exists(directory)) {
                 System.IO.Directory.CreateDirectory(directory);
@@ -572,7 +572,7 @@ namespace UEVR {
         private string GetGlobalDirPath() {
             string directory = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
 
-            directory += "\\UnrealVRMod";
+            directory += "\\UU3D";
             return directory;
         }
 
