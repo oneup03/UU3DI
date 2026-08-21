@@ -471,7 +471,7 @@ namespace UEVR {
 
                         }
 
-                        Injector.InjectDll(process.Id, "UEVRBackend.dll");
+                        Injector.InjectDll(process.Id, GetBackendDllPath(m_lastSelectedProcessName));
                     }
 
                     m_lastAutoInjectTime = now;
@@ -529,6 +529,128 @@ namespace UEVR {
             }
 
             lastInjectorStatusUpdate = now;
+        }
+
+        // --- Backend variant (Legacy / Modern) ---------------------------------
+        //
+        // UU3D ships two backends in one package: the legacy build at the package
+        // root and the modern one under modern\. Legacy is the more stable of the
+        // two and the default; modern is the one likely to handle newer titles.
+        //
+        // The choice is per game profile and lives in the profile directory, in a
+        // frontend-owned file rather than in config.txt. The backend never reads
+        // it, and an unknown key in config.txt would not survive anyway - the
+        // backend writes back only the values it declares, so anything it does not
+        // know about is dropped the next time it saves. (Frontend_RequestedRuntime
+        // works precisely because the backend does declare it.) Keeping it in the
+        // profile directory also means it travels with profile export/import.
+        private const string BackendVariantLegacy = "Legacy";
+        private const string BackendVariantModern = "Modern";
+        private const string ModernBackendDll = "modern\\UEVRBackend.dll";
+        private const string LegacyBackendDll = "UEVRBackend.dll";
+
+        // Set while pushing a loaded value into the radios, so their Checked
+        // handler does not write the file straight back out again.
+        private bool m_suppressBackendVariantSave = false;
+
+        private string GetFrontendSettingsPath(string gameName) {
+            return GetGlobalGameDir(gameName) + "\\frontend.txt";
+        }
+
+        private string LoadBackendVariant(string gameName) {
+            try {
+                var path = GetFrontendSettingsPath(gameName);
+
+                if (System.IO.File.Exists(path)) {
+                    foreach (var line in System.IO.File.ReadAllLines(path)) {
+                        var parts = line.Split('=', 2);
+
+                        if (parts.Length == 2 && parts[0].Trim() == "Backend") {
+                            var value = parts[1].Trim();
+
+                            if (value == BackendVariantModern) {
+                                return BackendVariantModern;
+                            }
+                        }
+                    }
+                }
+            } catch (Exception) {
+                // An unreadable settings file just means "use the default".
+            }
+
+            return BackendVariantLegacy;
+        }
+
+        private void SaveBackendVariant(string gameName, string variant) {
+            try {
+                System.IO.File.WriteAllText(GetFrontendSettingsPath(gameName), "Backend=" + variant + Environment.NewLine);
+            } catch (Exception) {
+            }
+        }
+
+        private string SelectedBackendVariant() {
+            return m_backendModernRadio.IsChecked == true ? BackendVariantModern : BackendVariantLegacy;
+        }
+
+        // Reflect the selected game's saved choice in the radios without
+        // triggering a save.
+        private void RefreshBackendVariantUI(string gameName) {
+            m_suppressBackendVariantSave = true;
+
+            try {
+                if (LoadBackendVariant(gameName) == BackendVariantModern) {
+                    m_backendModernRadio.IsChecked = true;
+                } else {
+                    m_backendLegacyRadio.IsChecked = true;
+                }
+            } finally {
+                m_suppressBackendVariantSave = false;
+            }
+        }
+
+        private void BackendVariant_Changed(object sender, RoutedEventArgs e) {
+            if (m_suppressBackendVariantSave || string.IsNullOrEmpty(m_lastSelectedProcessName)) {
+                return;
+            }
+
+            SaveBackendVariant(m_lastSelectedProcessName, SelectedBackendVariant());
+        }
+
+        // Only warn once per session about a missing modern\ backend: the
+        // auto-inject path below runs on a timer, so a MessageBox here would
+        // reappear every tick.
+        private bool m_warnedMissingModernBackend = false;
+
+        // Path handed to Injector.InjectDll, which resolves relative paths against
+        // the frontend's own directory.
+        //
+        // Reads the profile rather than the radio buttons on purpose. The
+        // auto-inject path never touches the UI, so consulting the controls there
+        // would use whatever the last manually-selected game happened to leave
+        // behind. The radios are an editor for the stored value, not the value.
+        private string GetBackendDllPath(string gameName) {
+            if (string.IsNullOrEmpty(gameName) || LoadBackendVariant(gameName) != BackendVariantModern) {
+                return LegacyBackendDll;
+            }
+
+            if (System.IO.File.Exists(System.IO.Path.Combine(AppContext.BaseDirectory, ModernBackendDll))) {
+                return ModernBackendDll;
+            }
+
+            // Fall back for this injection but deliberately leave the profile
+            // alone - rewriting it to Legacy here would quietly discard the
+            // user's choice, and it becomes correct again once they update the
+            // package.
+            if (!m_warnedMissingModernBackend) {
+                m_warnedMissingModernBackend = true;
+
+                MessageBox.Show(
+                    "The Modern backend is selected for this game, but " + ModernBackendDll + " is not present next to the injector.\n\n" +
+                    "This usually means the UU3D package predates the split into Legacy and Modern backends. " +
+                    "Falling back to the Legacy backend; your saved choice has been kept.");
+            }
+
+            return LegacyBackendDll;
         }
 
         private string GetGlobalDir() {
@@ -1018,6 +1140,10 @@ namespace UEVR {
                 m_lastSelectedProcessName = p.ProcessName;
                 m_lastSelectedProcessId = p.Id;
 
+                // Show the backend this game's profile last used, defaulting to
+                // Legacy for a profile that has never been injected.
+                RefreshBackendVariantUI(m_lastSelectedProcessName);
+
                 // Search for the VR plugins inside the game directory
                 // and warn the user if they exist.
                 if (m_lastDisplayedWarningProcess != m_lastSelectedProcessName && p.MainModule != null) {
@@ -1190,7 +1316,7 @@ namespace UEVR {
 
                 }
 
-                Injector.InjectDll(process.Id, "UEVRBackend.dll");
+                Injector.InjectDll(process.Id, GetBackendDllPath(m_lastSelectedProcessName));
             }
 
             if (m_focusGameOnInjectionCheckbox.IsChecked == true)

@@ -147,6 +147,13 @@
                             <ComboBox x:Name="m_processListBox" DropDownOpened="ComboBox_DropDownOpened" SelectionChanged="ComboBox_SelectionChanged" VerticalAlignment="Top" MinWidth="500"/>
                             <Button x:Name="m_injectButton" Content="Inject" Click="Inject_Clicked"/>
                             <StackPanel Orientation="Horizontal">
+                                <StackPanel Orientation="Horizontal" Margin="0,0,12,0"
+                                            ToolTip="Which UU3D backend to inject. Saved per game profile.&#10;Legacy (default) is the more stable build. Modern may work with newer games.">
+                                    <RadioButton x:Name="m_backendLegacyRadio" GroupName="BackendVariant" Content="Legacy"
+                                                 VerticalAlignment="Center" IsChecked="True" Checked="BackendVariant_Changed"/>
+                                    <RadioButton x:Name="m_backendModernRadio" GroupName="BackendVariant" Content="Modern"
+                                                 VerticalAlignment="Center" Margin="8,0,0,0" Checked="BackendVariant_Changed"/>
+                                </StackPanel>
                                 <StackPanel Orientation="Horizontal">
                                     <ToggleButton x:Name="m_nullifyVRPluginsCheckbox" HorizontalAlignment="Left"/>
                                     <TextBlock TextWrapping="Wrap" Text="Nullify VR Plugins"/>
