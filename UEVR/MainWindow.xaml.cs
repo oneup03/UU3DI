@@ -927,6 +927,15 @@ namespace UEVR {
                     m_lastSelectedProcessName = process.ProcessName;
                     InitializeConfig(process.ProcessName);
 
+                    // Show the backend this game is actually being injected with.
+                    // Skipping this leaves the radios on whatever the last
+                    // manually-selected game had - and since BackendVariant_Changed
+                    // writes to m_lastSelectedProcessName, which now points here, a
+                    // click would edit THIS game while displaying another one's
+                    // value. Injection itself reads the profile, so this is only
+                    // about keeping the UI honest.
+                    RefreshBackendVariantUI(process.ProcessName);
+
                     if (m_nullifyVRPluginsCheckbox.IsChecked == true) {
                         IntPtr nullifierBase;
                         if (Injector.InjectDll(process.Id, "UEVRPluginNullifier.dll", out nullifierBase) && nullifierBase.ToInt64() > 0) {
