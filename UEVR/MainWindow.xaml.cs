@@ -472,7 +472,7 @@ namespace UEVR {
 
                         }
 
-                        Injector.InjectDll(process.Id, GetBackendDllPath(m_lastSelectedProcessName));
+                        Injector.InjectDll(process.Id, ResolveBackendDllForInjection(m_lastSelectedProcessName));
                     }
 
                     m_lastAutoInjectTime = now;
@@ -634,8 +634,28 @@ namespace UEVR {
         // auto-inject path never touches the UI, so consulting the controls there
         // would use whatever the last manually-selected game happened to leave
         // behind. The radios are an editor for the stored value, not the value.
-        private string GetBackendDllPath(string gameName) {
-            if (string.IsNullOrEmpty(gameName) || LoadBackendVariant(gameName) != BackendVariantModern) {
+        // Writes as well as reads, hence the name: on first injection it
+        // materialises the default into frontend.txt.
+        private string ResolveBackendDllForInjection(string gameName) {
+            if (string.IsNullOrEmpty(gameName)) {
+                return LegacyBackendDll;
+            }
+
+            var variant = LoadBackendVariant(gameName);
+
+            // Give the profile an explicit choice the first time it is injected,
+            // by any path including auto-inject, so the setting is visible in the
+            // profile folder, editable by hand, and carried by profile
+            // export/import instead of being implied by an absent file.
+            //
+            // Only ever written when absent. A missing file already means Legacy,
+            // so this can only ever write Legacy - it can never overwrite a
+            // stored Modern with the fallback below.
+            if (!System.IO.File.Exists(GetFrontendSettingsPath(gameName))) {
+                SaveBackendVariant(gameName, variant);
+            }
+
+            if (variant != BackendVariantModern) {
                 return LegacyBackendDll;
             }
 
@@ -943,7 +963,7 @@ namespace UEVR {
                         }
                     }
 
-                    Injector.InjectDll(process.Id, GetBackendDllPath(m_lastSelectedProcessName));
+                    Injector.InjectDll(process.Id, ResolveBackendDllForInjection(m_lastSelectedProcessName));
 
                     m_autoInjectDormantPid = process.Id;
                     m_autoInjectFirstSeen.Clear();
@@ -1459,7 +1479,7 @@ namespace UEVR {
 
                 }
 
-                Injector.InjectDll(process.Id, GetBackendDllPath(m_lastSelectedProcessName));
+                Injector.InjectDll(process.Id, ResolveBackendDllForInjection(m_lastSelectedProcessName));
             }
 
             if (m_focusGameOnInjectionCheckbox.IsChecked == true)
