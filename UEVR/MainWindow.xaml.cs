@@ -333,6 +333,7 @@ namespace UEVR {
 
             FillProcessList();
             m_nullifyVRPluginsCheckbox.IsChecked = m_mainWindowSettings.NullifyVRPluginsCheckbox;
+            m_autoInjectCheckbox.IsChecked = m_mainWindowSettings.AutoInject;
             m_ignoreFutureVDWarnings = m_mainWindowSettings.IgnoreFutureVDWarnings;
             m_focusGameOnInjectionCheckbox.IsChecked = m_mainWindowSettings.FocusGameOnInjection;
 
@@ -827,9 +828,125 @@ namespace UEVR {
             }
         }
 
+        // --- Auto inject ------------------------------------------------------
+        //
+        // Global opt-in; each title opts in by having a profile directory under
+        // %APPDATA%\UU3D, which it gets the first time it is selected here.
+        //
+        // Once a second: look at every injectable process (IsInjectableProcess
+        // already requires a main window), and inject the first one that has a
+        // profile and has been visible for the grace period. Then stay idle
+        // until that process exits, so this never injects twice or fights a
+        // session that is already running.
+        private static readonly TimeSpan m_autoInjectGrace = TimeSpan.FromSeconds(20);
+        private Dictionary<int, DateTime> m_autoInjectFirstSeen = new Dictionary<int, DateTime>();
+        private int m_autoInjectDormantPid = 0;
+
+        // Deliberately does NOT go through GetGlobalGameDir: that creates the
+        // directory, which would enrol every process this scanner ever looks at.
+        private bool HasProfileDirectory(string gameName) {
+            try {
+                return System.IO.Directory.Exists(GetGlobalDir() + "\\" + gameName);
+            } catch (Exception) {
+                return false;
+            }
+        }
+
+        private void AutoInject_Update() {
+            if (m_autoInjectCheckbox.IsChecked != true) {
+                m_autoInjectFirstSeen.Clear();
+                m_autoInjectDormantPid = 0;
+                return;
+            }
+
+            // --attach= owns the injection when it is in play; letting both run
+            // would race for the same process.
+            if (!string.IsNullOrEmpty(m_commandLineAttachExe)) {
+                return;
+            }
+
+            // Idle until the game we injected into is gone.
+            if (m_autoInjectDormantPid != 0) {
+                try {
+                    var p = Process.GetProcessById(m_autoInjectDormantPid);
+
+                    if (p != null && !p.HasExited) {
+                        return;
+                    }
+                } catch (Exception) {
+                    // Gone - GetProcessById throws once the pid is invalid.
+                }
+
+                m_autoInjectDormantPid = 0;
+                m_autoInjectFirstSeen.Clear();
+            }
+
+            // A live backend connection means a session is already running,
+            // whether we started it or the user injected by hand.
+            if (m_connected) {
+                return;
+            }
+
+            var now = DateTime.Now;
+            var alive = new HashSet<int>();
+
+            foreach (var process in Process.GetProcesses()) {
+                try {
+                    if (!IsInjectableProcess(process) || !HasProfileDirectory(process.ProcessName)) {
+                        continue;
+                    }
+
+                    alive.Add(process.Id);
+
+                    if (!m_autoInjectFirstSeen.TryGetValue(process.Id, out var firstSeen)) {
+                        m_autoInjectFirstSeen[process.Id] = now;
+                        continue;
+                    }
+
+                    if (now - firstSeen < m_autoInjectGrace) {
+                        continue;
+                    }
+
+                    m_lastSelectedProcessId = process.Id;
+                    m_lastSelectedProcessName = process.ProcessName;
+                    InitializeConfig(process.ProcessName);
+
+                    if (m_nullifyVRPluginsCheckbox.IsChecked == true) {
+                        IntPtr nullifierBase;
+                        if (Injector.InjectDll(process.Id, "UEVRPluginNullifier.dll", out nullifierBase) && nullifierBase.ToInt64() > 0) {
+                            Injector.CallFunctionNoArgs(process.Id, "UEVRPluginNullifier.dll", nullifierBase, "nullify", true);
+                        }
+                    }
+
+                    Injector.InjectDll(process.Id, GetBackendDllPath(m_lastSelectedProcessName));
+
+                    m_autoInjectDormantPid = process.Id;
+                    m_autoInjectFirstSeen.Clear();
+
+                    if (m_focusGameOnInjectionCheckbox.IsChecked == true) {
+                        try {
+                            SwitchToThisWindow(process.MainWindowHandle, true);
+                        } catch (Exception) {
+                        }
+                    }
+
+                    return;
+                } catch (Exception) {
+                    // Access-denied or exited mid-enumeration; just skip it.
+                }
+            }
+
+            // Drop pids that went away, so a game closed during its grace period
+            // starts a fresh countdown next time rather than injecting instantly.
+            foreach (var pid in m_autoInjectFirstSeen.Keys.Where(k => !alive.Contains(k)).ToList()) {
+                m_autoInjectFirstSeen.Remove(pid);
+            }
+        }
+
         private void MainWindow_Update() {
             Update_InjectorConnectionStatus();
             Update_InjectStatus();
+            AutoInject_Update();
 
             if (m_virtualDesktopChecked == false) {
                 m_virtualDesktopChecked = true;
@@ -839,6 +956,7 @@ namespace UEVR {
 
         private void MainWindow_Closing(object sender, System.ComponentModel.CancelEventArgs e) {
             m_mainWindowSettings.NullifyVRPluginsCheckbox = m_nullifyVRPluginsCheckbox.IsChecked == true;
+            m_mainWindowSettings.AutoInject = m_autoInjectCheckbox.IsChecked == true;
             m_mainWindowSettings.IgnoreFutureVDWarnings = m_ignoreFutureVDWarnings;
             m_mainWindowSettings.FocusGameOnInjection = m_focusGameOnInjectionCheckbox.IsChecked == true;
 

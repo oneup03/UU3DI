@@ -28,6 +28,15 @@ namespace UEVR {
             set { this["NullifyVRPluginsCheckbox"] = value; }
         }
 
+        // Global, not per game: auto-inject watches every injectable process and
+        // uses "a profile directory exists" as the opt-in for each title.
+        [UserScopedSettingAttribute()]
+        [DefaultSettingValueAttribute("false")]
+        public bool AutoInject {
+            get { return (bool)this["AutoInject"]; }
+            set { this["AutoInject"] = value; }
+        }
+
         [UserScopedSettingAttribute()]
         [DefaultSettingValueAttribute("false")]
         public bool IgnoreFutureVDWarnings {
