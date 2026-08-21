@@ -163,7 +163,7 @@
                                     <TextBlock TextWrapping="Wrap" Text="Focus game on injection"/>
                                 </StackPanel>
                                 <StackPanel Orientation="Horizontal" Margin="12,0,0,0"
-                                            ToolTip="Watches for injectable games once a second and injects automatically, 20 seconds after one appears.&#10;A game opts in simply by having a profile folder in %APPDATA%\UU3D - which it gets the first time you select it here.&#10;After injecting it stays idle until that game exits. Global setting, not per game.">
+                                            ToolTip="Watches for injectable games once a second and injects automatically, 20 seconds after one appears.&#10;A game opts in once it has a saved profile in %APPDATA%\UU3D - that is, once you have injected into it or changed one of its settings at least once.&#10;After injecting it stays idle until that game exits. Global setting, not per game.">
                                     <ToggleButton x:Name="m_autoInjectCheckbox" HorizontalAlignment="Left"/>
                                     <TextBlock TextWrapping="Wrap" Text="Auto inject"/>
                                 </StackPanel>

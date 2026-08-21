@@ -554,8 +554,10 @@ namespace UEVR {
         // handler does not write the file straight back out again.
         private bool m_suppressBackendVariantSave = false;
 
+        // Non-creating on purpose - GetGlobalGameDir creates the directory, and
+        // merely reading a setting should not bring a profile into existence.
         private string GetFrontendSettingsPath(string gameName) {
-            return GetGlobalGameDir(gameName) + "\\frontend.txt";
+            return GetGlobalDir() + "\\" + gameName + "\\frontend.txt";
         }
 
         private string LoadBackendVariant(string gameName) {
@@ -584,6 +586,9 @@ namespace UEVR {
 
         private void SaveBackendVariant(string gameName, string variant) {
             try {
+                // Creating here is fine and necessary: saving is a deliberate act
+                // for a game the user has selected.
+                GetGlobalGameDir(gameName);
                 System.IO.File.WriteAllText(GetFrontendSettingsPath(gameName), "Backend=" + variant + Environment.NewLine);
             } catch (Exception) {
             }
@@ -842,11 +847,22 @@ namespace UEVR {
         private Dictionary<int, DateTime> m_autoInjectFirstSeen = new Dictionary<int, DateTime>();
         private int m_autoInjectDormantPid = 0;
 
-        // Deliberately does NOT go through GetGlobalGameDir: that creates the
-        // directory, which would enrol every process this scanner ever looks at.
-        private bool HasProfileDirectory(string gameName) {
+        // The opt-in test. Requires config.txt and not just the directory: the
+        // directory is created the moment a name is selected in the process
+        // dropdown (ComboBox_SelectionChanged -> InitializeConfig ->
+        // GetGlobalGameDir), and that dropdown routinely lands on some random
+        // process, so directory existence only means "seen once". config.txt is
+        // written by SaveCurrentConfig - on injection, or when a setting is
+        // changed - and by the backend itself, so it means the game was actually
+        // set up.
+        //
+        // Also avoids GetGlobalGameDir, which would create the very directory it
+        // is testing for and enrol every process this scanner looks at.
+        private bool HasProfile(string gameName) {
             try {
-                return System.IO.Directory.Exists(GetGlobalDir() + "\\" + gameName);
+                var dir = GetGlobalDir() + "\\" + gameName;
+
+                return System.IO.Directory.Exists(dir) && System.IO.File.Exists(dir + "\\config.txt");
             } catch (Exception) {
                 return false;
             }
@@ -892,7 +908,7 @@ namespace UEVR {
 
             foreach (var process in Process.GetProcesses()) {
                 try {
-                    if (!IsInjectableProcess(process) || !HasProfileDirectory(process.ProcessName)) {
+                    if (!IsInjectableProcess(process) || !HasProfile(process.ProcessName)) {
                         continue;
                     }
 
