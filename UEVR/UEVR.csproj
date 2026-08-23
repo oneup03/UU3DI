@@ -65,14 +65,6 @@
   </ItemGroup>
 
   <ItemGroup>
-    <None Update="bundled\openvr_api.dll">
-      <Link>openvr_api.dll</Link>
-      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-    </None>
-    <None Update="bundled\openxr_loader.dll">
-      <Link>openxr_loader.dll</Link>
-      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-    </None>
     <None Update="Properties\Settings.settings">
       <Generator>SettingsSingleFileGenerator</Generator>
       <LastGenOutput>Settings.Designer.cs</LastGenOutput>
