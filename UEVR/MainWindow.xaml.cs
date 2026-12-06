@@ -32,6 +32,8 @@ using static UEVR.SharedMemory;
 using System.Threading.Channels;
 using System.Security.Principal;
 using System.Windows.Media.Animation;
+using System.Globalization;
+using System.Windows.Interop;
 
 namespace UEVR {
     class GameSettingEntry : INotifyPropertyChanged {
@@ -142,6 +144,51 @@ namespace UEVR {
             {"0", "Use In-Game Setting" },
             {"1", "Force On" },
             {"2", "No-Tear Fast" },
+            {"3", "Force 1/2" },
+        };
+
+        public static Dictionary<string, string> Flat3DHDROutputValues = new Dictionary<string, string>(){
+            {"0", "Force SDR" },
+            {"1", "Follow the Game" },
+            {"2", "Force HDR On (experimental)" },
+        };
+
+        public static Dictionary<string, string> Flat3DRenderResolutionStageValues = new Dictionary<string, string>(){
+            {"0", "Primary (r.ScreenPercentage)" },
+            {"1", "Secondary (stacks with DLSS/TSR)" },
+            {"2", "Stereo Render Target (legacy)" },
+        };
+
+        public static Dictionary<string, string> Flat3DFOVAxisValues = new Dictionary<string, string>(){
+            {"0", "Auto (engine constraint)" },
+            {"1", "Horizontal" },
+            {"2", "Vertical" },
+        };
+
+        // Shared by the key and the mouse activation settings.
+        public static Dictionary<string, string> Flat3DCrosshairActivatedValues = new Dictionary<string, string>(){
+            {"0", "Off" },
+            {"1", "Hold" },
+            {"2", "Toggle" },
+        };
+
+        public static Dictionary<string, string> Flat3DCrosshairMouseButtonValues = new Dictionary<string, string>(){
+            {"0", "Right Button" },
+            {"1", "Middle Button" },
+            {"2", "Left Button" },
+        };
+
+        public static Dictionary<string, string> Flat3DLeiaCrosstalkModeValues = new Dictionary<string, string>(){
+            {"0", "Display Default" },
+            {"1", "Off" },
+            {"2", "Static" },
+            {"3", "Dynamic" },
+        };
+
+        public static Dictionary<string, string> Flat3DFrameGenDebugShowValues = new Dictionary<string, string>(){
+            {"0", "Normal" },
+            {"1", "Generated Frames Only" },
+            {"2", "Real Frames Only" },
         };
 
         public static Dictionary<string, string> Flat3DCrosshairModeValues = new Dictionary<string, string>(){
@@ -179,6 +226,14 @@ namespace UEVR {
             { "VR_Flat3D_CursorMode", Flat3DCursorModeValues },
             { "VR_Flat3D_HUDDepthMode", Flat3DHUDDepthModeValues },
             { "VR_Flat3D_DepthSource", Flat3DDepthSourceValues },
+            { "VR_Flat3D_HDROutput", Flat3DHDROutputValues },
+            { "VR_Flat3D_RenderResolutionStage", Flat3DRenderResolutionStageValues },
+            { "VR_Flat3D_FOVAxis", Flat3DFOVAxisValues },
+            { "VR_Flat3D_CrosshairKeyActivated", Flat3DCrosshairActivatedValues },
+            { "VR_Flat3D_CrosshairMouseActivated", Flat3DCrosshairActivatedValues },
+            { "VR_Flat3D_CrosshairMouseButton", Flat3DCrosshairMouseButtonValues },
+            { "VR_Flat3D_LeiaCrosstalkMode", Flat3DLeiaCrosstalkModeValues },
+            { "VR_Flat3D_FrameGenDebugShow", Flat3DFrameGenDebugShowValues },
         };
     };
 
@@ -220,8 +275,17 @@ namespace UEVR {
         public static string VR_Flat3D_VSyncOverride =
         "No-Tear Fast (default): overrides the game's VSync - presents run uncapped at interval 0 with the tearing flag stripped, so a flip-model (DX12) swapchain still flips on vblank only. Tear-free AND both eyes of an AFR-family pair land every refresh. t.MaxFPS auto-caps at 2x refresh under Synced/AFR/AFW, 1x under Native.\n" +
         "Force On: classic tear-free vsync at the display rate.\n" +
+        "Force 1/2: presents at half the display rate with real VSync, for frame-sequential displays and viewers that alternate eyes per refresh.\n" +
         "Use In-Game Setting: leave the game's vsync alone.\n" +
         "(DX11 exclusive-fullscreen can still tear at interval 0 - use Force On there, or run borderless windowed.)";
+
+        public static string VR_Flat3D_HDROutput =
+        "Force SDR (default): the game is switched to SDR, as before.\n" +
+        "Follow the Game: a game that outputs HDR keeps its own HDR picture in the 3D output (DX12, or DX11 on Unreal Engine 5). Not with Anaglyph or Katanga; experimental with LeiaSR.\n" +
+        "Force HDR On (experimental): also switches HDR on in a game that has it off or has no HDR option. Windows HDR must be on for the display. On DX11 in Unreal Engine 4 the game must be windowed or borderless.";
+
+        public static string VR_Flat3D_FrameGen =
+        "Frame generation for 3D (DX12 games): AMD FSR 3.1 runs on each eye before the 3D image is packed, so every output mode keeps working. The game renders half the pairs you see. Needs a working depth source. Not available with Alternate Frame Warping.";
 
         public static string VR_Flat3D_DepthSource =
         "Scene-depth source for Adaptive Crosshair, HUD Depth, and Auto-Convergence.\n" +
@@ -257,6 +321,8 @@ namespace UEVR {
             { "VR_Flat3D_HUDDepthMode", VR_Flat3D_HUDDepthMode },
             { "VR_Flat3D_CrosshairMode", VR_Flat3D_CrosshairMode },
             { "VR_Flat3D_CursorMode", VR_Flat3D_CursorMode },
+            { "VR_Flat3D_HDROutput", VR_Flat3D_HDROutput },
+            { "VR_Flat3D_FrameGen", VR_Flat3D_FrameGen },
         };
     }
 
@@ -300,6 +366,14 @@ namespace UEVR {
         private string? m_commandLineAttachExe = null;
         private bool m_ignoreFutureVDWarnings = false;
 
+        // --backend=legacy|modern: injected into every game this session in
+        // place of each game's frontend.txt choice, which is left untouched.
+        private string? m_forcedBackendVariant = null;
+
+        // --output-mode=<value>: -1 for "profile", otherwise an output mode
+        // index. Applied once at startup, as if picked in the dropdown.
+        private int? m_commandLineOutputMode = null;
+
         [System.Runtime.InteropServices.DllImport("user32.dll")]
         public static extern void SwitchToThisWindow(IntPtr hWnd, bool fAltTab);
 
@@ -311,12 +385,103 @@ namespace UEVR {
             // Grab the command-line arguments
             string[] args = Environment.GetCommandLineArgs();
 
-            // Parse and handle arguments
+            // Parse and handle arguments. Anything unrecognised is ignored.
             foreach (string arg in args) {
                 if (arg.StartsWith("--attach=")) {
                     m_commandLineAttachExe = arg.Split('=')[1];
+                } else if (arg.StartsWith("--backend=")) {
+                    var value = arg.Substring("--backend=".Length).Trim().ToLowerInvariant();
+
+                    if (value == "legacy") {
+                        m_forcedBackendVariant = BackendVariantLegacy;
+                    } else if (value == "modern") {
+                        m_forcedBackendVariant = BackendVariantModern;
+                    }
+                } else if (arg.StartsWith("--output-mode=")) {
+                    var mode = ParseOutputModeArgument(arg.Substring("--output-mode=".Length));
+
+                    if (mode != null) {
+                        m_commandLineOutputMode = mode;
+                    }
+                } else if (arg == "--inject-and-exit") {
+                    m_injectAndExit = true;
                 }
             }
+        }
+
+        // --output-mode names. Plain "anaglyph" is Red/Cyan Dubois, the
+        // variant most red/cyan glasses look best with.
+        private static readonly Dictionary<string, int> m_outputModeArgumentNames = new Dictionary<string, int>() {
+            { "sbs", 0 },
+            { "tab", 1 },
+            { "row", 2 },
+            { "column", 3 },
+            { "checkerboard", 4 },
+            { "leiasr", 5 },
+            { "fp720p60", 6 },
+            { "fp1080p24", 7 },
+            { "fp1080p60", 8 },
+            { "dual", 9 },
+            { "dualflip", 10 },
+            { "katanga", 11 },
+            { "anaglyph", 13 },
+            { "anaglyph-rc", 12 },
+            { "anaglyph-rc-dubois", 13 },
+            { "anaglyph-rc-deghosted", 14 },
+            { "anaglyph-rc-compromise", 15 },
+            { "anaglyph-gm", 16 },
+            { "anaglyph-gm-dubois", 17 },
+            { "anaglyph-gm-deghosted", 18 },
+            { "anaglyph-ba", 19 },
+        };
+
+        // -1 for "profile" (override off), an output mode index for an index
+        // or a name, null for anything else.
+        private static int? ParseOutputModeArgument(string value) {
+            value = value.Trim().ToLowerInvariant();
+
+            if (value == "profile") {
+                return -1;
+            }
+
+            if (m_outputModeArgumentNames.TryGetValue(value, out var named)) {
+                return named;
+            }
+
+            if (int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out var index) && IsValidOutputMode(index)) {
+                return index;
+            }
+
+            return null;
+        }
+
+        // Windows command-line quoting for one argument, so it reaches the new
+        // process exactly as it reached this one.
+        private static string QuoteArgument(string arg) {
+            if (arg.Length > 0 && arg.IndexOfAny(new[] { ' ', '\t', '\n', '\v', '"' }) < 0) {
+                return arg;
+            }
+
+            var quoted = new StringBuilder("\"");
+            int backslashes = 0;
+
+            foreach (char c in arg) {
+                if (c == '\\') {
+                    ++backslashes;
+                    continue;
+                }
+
+                // Backslashes are literal unless they precede a quote.
+                quoted.Append('\\', c == '"' ? backslashes * 2 + 1 : backslashes);
+                quoted.Append(c);
+                backslashes = 0;
+            }
+
+            // Doubled so the closing quote is not escaped.
+            quoted.Append('\\', backslashes * 2);
+            quoted.Append('"');
+
+            return quoted.ToString();
         }
 
         public static bool IsAdministrator() {
@@ -331,11 +496,26 @@ namespace UEVR {
                 m_adminExplanation.Visibility = Visibility.Visible;
             }
 
+            // Locked to the forced value: a click would otherwise edit the
+            // selected game's saved choice while this session ignores it.
+            // Before the process list fills, since selecting a game refreshes
+            // the radios.
+            if (m_forcedBackendVariant != null) {
+                m_backendVariantPanel.IsEnabled = false;
+                m_backendVariantPanel.ToolTip = "Set by --backend on the command line";
+                ToolTipService.SetShowOnDisabled(m_backendVariantPanel, true);
+                RefreshBackendVariantUI(m_lastSelectedProcessName);
+            }
+
             FillProcessList();
             m_nullifyVRPluginsCheckbox.IsChecked = m_mainWindowSettings.NullifyVRPluginsCheckbox;
             m_autoInjectCheckbox.IsChecked = m_mainWindowSettings.AutoInject;
             m_ignoreFutureVDWarnings = m_mainWindowSettings.IgnoreFutureVDWarnings;
             m_focusGameOnInjectionCheckbox.IsChecked = m_mainWindowSettings.FocusGameOnInjection;
+
+            // Before the timer starts, so the override file is in place before
+            // anything can be injected.
+            InitializeOutputModeOverride();
 
             m_updateTimer.Tick += (sender, e) => Dispatcher.Invoke(MainWindow_Update);
             m_updateTimer.Start();
@@ -357,9 +537,11 @@ namespace UEVR {
                 return;
             }
 
-            // Create a new process with administrator privileges
+            // Create a new process with administrator privileges, passing our
+            // arguments on so the command-line options survive the restart.
             var processInfo = new ProcessStartInfo {
                 FileName = exePath,
+                Arguments = string.Join(" ", Environment.GetCommandLineArgs().Skip(1).Select(QuoteArgument)),
                 Verb = "runas",
                 UseShellExecute = true,
             };
@@ -456,6 +638,7 @@ namespace UEVR {
                     // provides the runtime itself, so no VR API DLL is injected.
                     string runtimeName = "flat3d";
                     bool needsRuntimeDll = false;
+                    bool backendInjected = false;
 
                     if (!needsRuntimeDll || Injector.InjectDll(process.Id, runtimeName)) {
                         InitializeConfig(process.ProcessName);
@@ -472,8 +655,12 @@ namespace UEVR {
 
                         }
 
-                        Injector.InjectDll(process.Id, ResolveBackendDllForInjection(m_lastSelectedProcessName));
+                        backendInjected = Injector.InjectDll(process.Id, ResolveBackendDllForInjection(m_lastSelectedProcessName));
                     }
+
+                    // Only the backend decides here: this path treats a
+                    // nullifier failure as not worth reporting.
+                    InjectAndExit_Report(backendInjected ? InjectOutcome.Injected : InjectOutcome.Failed, process.Id);
 
                     m_lastAutoInjectTime = now;
                     m_commandLineAttachExe = null; // no need anymore.
@@ -599,12 +786,13 @@ namespace UEVR {
         }
 
         // Reflect the selected game's saved choice in the radios without
-        // triggering a save.
+        // triggering a save. Under --backend they show the forced value
+        // instead, which is what every game is injected with.
         private void RefreshBackendVariantUI(string gameName) {
             m_suppressBackendVariantSave = true;
 
             try {
-                if (LoadBackendVariant(gameName) == BackendVariantModern) {
+                if ((m_forcedBackendVariant ?? LoadBackendVariant(gameName)) == BackendVariantModern) {
                     m_backendModernRadio.IsChecked = true;
                 } else {
                     m_backendLegacyRadio.IsChecked = true;
@@ -615,7 +803,9 @@ namespace UEVR {
         }
 
         private void BackendVariant_Changed(object sender, RoutedEventArgs e) {
-            if (m_suppressBackendVariantSave || string.IsNullOrEmpty(m_lastSelectedProcessName)) {
+            // The radios are locked under --backend, but they also show its
+            // value then, which must never be stored as a game's choice.
+            if (m_suppressBackendVariantSave || m_forcedBackendVariant != null || string.IsNullOrEmpty(m_lastSelectedProcessName)) {
                 return;
             }
 
@@ -636,23 +826,31 @@ namespace UEVR {
         // behind. The radios are an editor for the stored value, not the value.
         // Writes as well as reads, hence the name: on first injection it
         // materialises the default into frontend.txt.
+        //
+        // --backend outranks the profile for the whole session.
         private string ResolveBackendDllForInjection(string gameName) {
-            if (string.IsNullOrEmpty(gameName)) {
-                return LegacyBackendDll;
+            var variant = BackendVariantLegacy;
+
+            if (!string.IsNullOrEmpty(gameName)) {
+                variant = LoadBackendVariant(gameName);
+
+                // Give the profile an explicit choice the first time it is injected,
+                // by any path including auto-inject, so the setting is visible in the
+                // profile folder, editable by hand, and carried by profile
+                // export/import instead of being implied by an absent file.
+                //
+                // Only ever written when absent. A missing file already means Legacy,
+                // so this can only ever write Legacy - it can never overwrite a
+                // stored Modern with the fallback below.
+                if (!System.IO.File.Exists(GetFrontendSettingsPath(gameName))) {
+                    SaveBackendVariant(gameName, variant);
+                }
             }
 
-            var variant = LoadBackendVariant(gameName);
-
-            // Give the profile an explicit choice the first time it is injected,
-            // by any path including auto-inject, so the setting is visible in the
-            // profile folder, editable by hand, and carried by profile
-            // export/import instead of being implied by an absent file.
-            //
-            // Only ever written when absent. A missing file already means Legacy,
-            // so this can only ever write Legacy - it can never overwrite a
-            // stored Modern with the fallback below.
-            if (!System.IO.File.Exists(GetFrontendSettingsPath(gameName))) {
-                SaveBackendVariant(gameName, variant);
+            // Applied after the write above, so a forced value is never stored
+            // as the game's own choice.
+            if (m_forcedBackendVariant != null) {
+                variant = m_forcedBackendVariant;
             }
 
             if (variant != BackendVariantModern) {
@@ -670,10 +868,16 @@ namespace UEVR {
             if (!m_warnedMissingModernBackend) {
                 m_warnedMissingModernBackend = true;
 
-                MessageBox.Show(
-                    "The Modern backend is selected for this game, but " + ModernBackendDll + " is not present next to the injector.\n\n" +
-                    "This usually means the UU3D package predates the split into Legacy and Modern backends. " +
-                    "Falling back to the Legacy backend; your saved choice has been kept.");
+                if (m_forcedBackendVariant != null) {
+                    MessageBox.Show(
+                        "The Modern backend was requested with --backend=modern, but " + ModernBackendDll + " is not present next to the injector.\n\n" +
+                        "Falling back to the Legacy backend.");
+                } else {
+                    MessageBox.Show(
+                        "The Modern backend is selected for this game, but " + ModernBackendDll + " is not present next to the injector.\n\n" +
+                        "This usually means the UU3D package predates the split into Legacy and Modern backends. " +
+                        "Falling back to the Legacy backend; your saved choice has been kept.");
+                }
             }
 
             return LegacyBackendDll;
@@ -853,6 +1057,124 @@ namespace UEVR {
             }
         }
 
+        // --- 3D Output Mode override ------------------------------------------
+        //
+        // One output mode for every game, for a PC that is on a different
+        // display than its profiles were set up for. The profiles are left
+        // alone: the backend reads the override from frontend_overrides.txt in
+        // the global dir whenever it loads or reloads a config, and uses it in
+        // place of the profile's own value.
+        private const string FrontendOverridesFile = "frontend_overrides.txt";
+        private const string OutputModeOverrideKey = "Flat3D_OutputMode";
+
+        // Set while pushing the saved value into the dropdown, so its handler
+        // does not treat that as a pick.
+        private bool m_suppressOutputModeOverrideSave = false;
+
+        private static bool IsValidOutputMode(int mode) {
+            return mode >= 0 && mode < ComboMapping.Flat3DOutputModeValues.Count;
+        }
+
+        private void InitializeOutputModeOverride() {
+            m_outputModeOverrideBox.Items.Add("Use profile setting");
+
+            for (int i = 0; i < ComboMapping.Flat3DOutputModeValues.Count; ++i) {
+                m_outputModeOverrideBox.Items.Add(ComboMapping.Flat3DOutputModeValues[i.ToString()]);
+            }
+
+            var saved = m_mainWindowSettings.OutputModeOverride;
+
+            if (!IsValidOutputMode(saved)) {
+                saved = -1;
+            }
+
+            var mode = m_commandLineOutputMode ?? saved;
+
+            m_suppressOutputModeOverrideSave = true;
+
+            try {
+                m_outputModeOverrideBox.SelectedIndex = mode + 1;
+            } finally {
+                m_suppressOutputModeOverrideSave = false;
+            }
+
+            if (mode != saved) {
+                // --output-mode, which counts as a pick in the dropdown.
+                ApplyOutputModeOverride(mode);
+            } else {
+                // Written at every start as well, so the file always matches
+                // the saved setting even if it was edited or deleted meanwhile.
+                WriteOutputModeOverrideFile(mode);
+            }
+        }
+
+        private void OutputModeOverride_Changed(object sender, SelectionChangedEventArgs e) {
+            if (m_suppressOutputModeOverrideSave || m_outputModeOverrideBox.SelectedIndex < 0) {
+                return;
+            }
+
+            ApplyOutputModeOverride(m_outputModeOverrideBox.SelectedIndex - 1);
+        }
+
+        private void ApplyOutputModeOverride(int mode) {
+            // Saved now rather than on close like the other settings: startup
+            // rewrites the file from the saved value, so a launcher that is
+            // killed rather than closed would otherwise undo the change.
+            m_mainWindowSettings.OutputModeOverride = mode;
+
+            try {
+                m_mainWindowSettings.Save();
+            } catch (Exception) {
+            }
+
+            WriteOutputModeOverrideFile(mode);
+
+            // The reload SaveCurrentConfig sends after a setting is edited.
+            // Not gated on m_connected: --output-mode lands before the timer
+            // has polled the connection, and SendCommand does nothing unless a
+            // backend is listening.
+            SharedMemory.SendCommand(SharedMemory.Command.ReloadConfig);
+        }
+
+        // Writes or removes the Flat3D_OutputMode line and keeps any other
+        // line, since the file is meant to carry more global overrides later.
+        // A file left with nothing in it is deleted. Errors are ignored: the
+        // worst outcome is the profiles' own output modes.
+        private void WriteOutputModeOverrideFile(int mode) {
+            try {
+                var directory = GetGlobalDirPath();
+                var path = System.IO.Path.Combine(directory, FrontendOverridesFile);
+                var lines = new List<string>();
+
+                if (File.Exists(path)) {
+                    foreach (var line in File.ReadAllLines(path)) {
+                        if (line.Trim().Length > 0 && line.Split('=', 2)[0].Trim() != OutputModeOverrideKey) {
+                            lines.Add(line);
+                        }
+                    }
+                }
+
+                if (IsValidOutputMode(mode)) {
+                    lines.Add(OutputModeOverrideKey + "=" + mode.ToString(CultureInfo.InvariantCulture));
+                }
+
+                if (lines.Count == 0) {
+                    if (File.Exists(path)) {
+                        File.Delete(path);
+                    }
+
+                    return;
+                }
+
+                Directory.CreateDirectory(directory);
+
+                // No BOM: the backend matches the key from the first byte of a
+                // line, and a BOM would hide the first line from it.
+                File.WriteAllLines(path, lines, new UTF8Encoding(false));
+            } catch (Exception) {
+            }
+        }
+
         // --- Auto inject ------------------------------------------------------
         //
         // Global opt-in; each title opts in by having a profile directory under
@@ -895,9 +1217,9 @@ namespace UEVR {
                 return;
             }
 
-            // --attach= owns the injection when it is in play; letting both run
-            // would race for the same process.
-            if (!string.IsNullOrEmpty(m_commandLineAttachExe)) {
+            // --attach= and --inject-and-exit own the injection when they are
+            // in play; letting both run would race for the same process.
+            if (!string.IsNullOrEmpty(m_commandLineAttachExe) || m_injectAndExit) {
                 return;
             }
 
@@ -988,6 +1310,157 @@ namespace UEVR {
             }
         }
 
+        // --- Inject and exit --------------------------------------------------
+        //
+        // --inject-and-exit: inject as soon as there is a game to inject into,
+        // then close the launcher. The target is the --attach= process when
+        // given (Update_InjectStatus injects it), otherwise whatever the Inject
+        // button would inject into right now, through the button's own code.
+        // One attempt only: after a failure the launcher stays open with the
+        // error shown, as after a failed click.
+        //
+        // Closing leaves the game alone. The backend runs on its own once
+        // loaded and owns the shared memory it talks through; nothing in the
+        // closing path talks to the game (MainWindow_Closing only saves the
+        // launcher's settings).
+        private bool m_injectAndExit = false;
+
+        // The game the backend went into, while waiting for it to connect.
+        private int m_injectAndExitPid = 0;
+
+        private delegate bool EnumThreadWindowsProc(IntPtr hWnd, IntPtr lParam);
+
+        [DllImport("user32.dll")]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        private static extern bool EnumThreadWindows(uint dwThreadId, EnumThreadWindowsProc lpfn, IntPtr lParam);
+
+        [DllImport("user32.dll")]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        private static extern bool IsWindowVisible(IntPtr hWnd);
+
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+        private static extern int GetClassName(IntPtr hWnd, StringBuilder lpClassName, int nMaxCount);
+
+        [DllImport("kernel32.dll")]
+        private static extern uint GetCurrentThreadId();
+
+        // True while a message box or one of our modal windows is open. Those
+        // run a nested message loop that keeps the update timer ticking, and
+        // inject-and-exit must neither inject behind an injector error nor
+        // close the launcher under a question it is still asking (the VR
+        // plugin warning shown when a game is selected, for one).
+        private static bool IsDialogOpen() {
+            if (ComponentDispatcher.IsThreadModal) {
+                return true;
+            }
+
+            bool found = false;
+
+            EnumThreadWindows(GetCurrentThreadId(), (hWnd, lParam) => {
+                var className = new StringBuilder(16);
+
+                // #32770 is the window class of every message box.
+                if (IsWindowVisible(hWnd) && GetClassName(hWnd, className, className.Capacity) > 0 && className.ToString() == "#32770") {
+                    found = true;
+                    return false;
+                }
+
+                return true;
+            }, IntPtr.Zero);
+
+            return found;
+        }
+
+        // Every injection path reports here, so that while inject-and-exit is
+        // waiting, the --attach= injection or a click on Inject counts as its
+        // one attempt rather than being followed by a second injection.
+        private void InjectAndExit_Report(InjectOutcome outcome, int pid) {
+            if (!m_injectAndExit || outcome == InjectOutcome.NoTarget) {
+                return;
+            }
+
+            if (outcome == InjectOutcome.Injected) {
+                m_injectAndExitPid = pid;
+            } else {
+                m_injectAndExit = false;
+            }
+        }
+
+        // The entry the Inject button would use exists and is still running.
+        private bool IsSelectedProcessLive() {
+            var index = m_processListBox.SelectedIndex;
+
+            if (index < 0 || index >= m_processList.Count) {
+                return false;
+            }
+
+            try {
+                var process = m_processList[index];
+
+                return process.Id == m_lastSelectedProcessId && !process.HasExited;
+            } catch (Exception) {
+                return false;
+            }
+        }
+
+        private void InjectAndExit_Update() {
+            if (!m_injectAndExit || IsDialogOpen()) {
+                return;
+            }
+
+            if (m_injectAndExitPid != 0) {
+                // Closed only once the backend reports in from that game: the
+                // injection calls succeed as soon as the load is started, even
+                // for a DLL that turns out to be missing.
+                if (m_connected && m_lastSharedData?.pid == m_injectAndExitPid) {
+                    m_injectAndExit = false;
+                    m_updateTimer.Stop();
+                    Close();
+                    return;
+                }
+
+                // The game exited before the backend connected: stay open.
+                try {
+                    var p = Process.GetProcessById(m_injectAndExitPid);
+
+                    if (p != null && !p.HasExited) {
+                        return;
+                    }
+                } catch (Exception) {
+                    // Gone - GetProcessById throws once the pid is invalid.
+                }
+
+                m_injectAndExit = false;
+                m_injectAndExitPid = 0;
+                return;
+            }
+
+            // Update_InjectStatus injects the --attach= process and reports
+            // back through InjectAndExit_Report.
+            if (!string.IsNullOrEmpty(m_commandLineAttachExe)) {
+                return;
+            }
+
+            // A game that already has the backend is no target, and the Inject
+            // button would terminate it instead. Wait for it to exit.
+            if (m_connected) {
+                return;
+            }
+
+            // Nothing selected, or the selection went stale: rescan, and let
+            // the scan select the first injectable entry. The list is otherwise
+            // only rescanned when the dropdown opens. FillProcessList returns
+            // at once while a scan is still running.
+            if (!IsSelectedProcessLive()) {
+                m_lastDefaultProcessListName = null;
+                FillProcessList();
+                return;
+            }
+
+            var outcome = InjectSelectedProcess(out var pid);
+            InjectAndExit_Report(outcome, pid);
+        }
+
         private void MainWindow_Update() {
             Update_InjectorConnectionStatus();
             Update_InjectStatus();
@@ -997,6 +1470,9 @@ namespace UEVR {
                 m_virtualDesktopChecked = true;
                 Check_VirtualDesktop();
             }
+
+            // Last, since it may close the window.
+            InjectAndExit_Update();
         }
 
         private void MainWindow_Closing(object sender, System.ComponentModel.CancelEventArgs e) {
@@ -1407,17 +1883,33 @@ namespace UEVR {
                 return;
             }
 
+            var outcome = InjectSelectedProcess(out var injectedPid);
+            InjectAndExit_Report(outcome, injectedPid);
+        }
+
+        private enum InjectOutcome {
+            NoTarget, // nothing injectable is selected; nothing was attempted
+            Failed,   // a step failed and has shown its error
+            Injected, // every injection call returned successfully
+        }
+
+        // The Inject button's injection into the selected process. Also what
+        // --inject-and-exit injects with, so the nullifier option, the backend
+        // choice and the first-injection frontend.txt write apply to both.
+        private InjectOutcome InjectSelectedProcess(out int injectedPid) {
+            injectedPid = 0;
+
             var selectedProcessName = m_processListBox.SelectedItem;
 
             if (selectedProcessName == null) {
-                return;
+                return InjectOutcome.NoTarget;
             }
 
             var index = m_processListBox.SelectedIndex;
             var process = m_processList[index];
 
             if (process == null) {
-                return;
+                return InjectOutcome.NoTarget;
             }
 
             // Double check that the process we want to inject into exists
@@ -1431,7 +1923,7 @@ namespace UEVR {
                     var processes = Process.GetProcessesByName(m_lastSelectedProcessName);
 
                     if (processes == null || processes.Length == 0 || !AnyInjectableProcesses(processes)) {
-                        return;
+                        return InjectOutcome.NoTarget;
                     }
 
                     foreach (var candidate in processes) {
@@ -1447,22 +1939,26 @@ namespace UEVR {
                 }
             } catch(Exception ex) {
                 MessageBox.Show(ex.Message);
-                return;
+                return InjectOutcome.Failed;
             }
 
             // UU3D always runs the 3D Display (flat3d) runtime — the backend
             // provides the runtime itself, so no VR API DLL is injected.
             string runtimeName = "flat3d";
             bool needsRuntimeDll = false;
+            bool nullifierSucceeded = true;
+            bool backendInjected = false;
 
             if (m_nullifyVRPluginsCheckbox.IsChecked == true) {
                 IntPtr nullifierBase;
                 if (Injector.InjectDll(process.Id, "UEVRPluginNullifier.dll", out nullifierBase) && nullifierBase.ToInt64() > 0) {
                     if (!Injector.CallFunctionNoArgs(process.Id, "UEVRPluginNullifier.dll", nullifierBase, "nullify", true)) {
                         MessageBox.Show("Failed to nullify VR plugins.");
+                        nullifierSucceeded = false;
                     }
                 } else {
                     MessageBox.Show("Failed to inject plugin nullifier.");
+                    nullifierSucceeded = false;
                 }
             }
 
@@ -1479,13 +1975,20 @@ namespace UEVR {
 
                 }
 
-                Injector.InjectDll(process.Id, ResolveBackendDllForInjection(m_lastSelectedProcessName));
+                backendInjected = Injector.InjectDll(process.Id, ResolveBackendDllForInjection(m_lastSelectedProcessName));
             }
 
             if (m_focusGameOnInjectionCheckbox.IsChecked == true)
             {
                 SwitchToThisWindow(process.MainWindowHandle, true);
             }
+
+            if (!backendInjected || !nullifierSucceeded) {
+                return InjectOutcome.Failed;
+            }
+
+            injectedPid = process.Id;
+            return InjectOutcome.Injected;
         }
 
         private string GenerateProcessName(Process p) {

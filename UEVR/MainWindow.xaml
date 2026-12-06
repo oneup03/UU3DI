@@ -147,7 +147,7 @@
                             <ComboBox x:Name="m_processListBox" DropDownOpened="ComboBox_DropDownOpened" SelectionChanged="ComboBox_SelectionChanged" VerticalAlignment="Top" MinWidth="500"/>
                             <Button x:Name="m_injectButton" Content="Inject" Click="Inject_Clicked"/>
                             <StackPanel Orientation="Horizontal">
-                                <StackPanel Orientation="Horizontal" Margin="0,0,12,0"
+                                <StackPanel x:Name="m_backendVariantPanel" Orientation="Horizontal" Margin="0,0,12,0"
                                             ToolTip="Which UU3D backend to inject. Saved per game profile.&#10;Legacy (default) is the more stable build. Modern may work with newer games.">
                                     <RadioButton x:Name="m_backendLegacyRadio" GroupName="BackendVariant" Content="Legacy"
                                                  VerticalAlignment="Center" IsChecked="True" Checked="BackendVariant_Changed"/>
@@ -167,6 +167,11 @@
                                     <ToggleButton x:Name="m_autoInjectCheckbox" HorizontalAlignment="Left"/>
                                     <TextBlock TextWrapping="Wrap" Text="Auto inject"/>
                                 </StackPanel>
+                            </StackPanel>
+                            <StackPanel Orientation="Horizontal" Margin="0,4,0,0"
+                                        ToolTip="Overrides the 3D output mode of every game profile, without changing the profiles. Use it when this PC is on a different display than the profiles were set up for. 'Use profile setting' turns the override off.">
+                                <TextBlock Text="3D Output Mode" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                                <ComboBox x:Name="m_outputModeOverrideBox" MinWidth="260" VerticalAlignment="Center" SelectionChanged="OutputModeOverride_Changed"/>
                             </StackPanel>
                             <TextBlock x:Name="m_connectionStatus" TextWrapping="Wrap" Text="Unknown status"/>
                         </StackPanel>
