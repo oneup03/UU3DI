@@ -15,7 +15,7 @@
         mc:Ignorable="d"
         Title="UU3D - Unreal Universal 3D Injector"
         Closing="MainWindow_Closing" Loaded="MainWindow_Loaded"
-        SizeToContent="WidthAndHeight" ResizeMode="NoResize" Icon="/UEVR2.png"
+        SizeToContent="WidthAndHeight" ResizeMode="NoResize" Icon="/assets/UU3D.ico"
         WindowStartupLocation="CenterScreen"
         WindowStyle="None"
         >
@@ -33,9 +33,14 @@
                 </Style>
             </Border.Style>
             <DockPanel Height="30">
+                <Image Source="/assets/UU3D-mark-64.png"
+                       Width="20" Height="20"
+                       VerticalAlignment="Center"
+                       Margin="10,0,0,0"
+                       RenderOptions.BitmapScalingMode="HighQuality" />
                 <TextBlock Text="UU3D"
                        VerticalAlignment="Center"
-                       Margin="25,0,0,0"
+                       Margin="7,0,0,0"
                        FontWeight="Bold"
                        Foreground="White" />
                 <Button DockPanel.Dock="Right"

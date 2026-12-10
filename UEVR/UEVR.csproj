@@ -6,7 +6,7 @@
     <RootNamespace>UEVR</RootNamespace>
     <Nullable>enable</Nullable>
     <UseWPF>true</UseWPF>
-    <ApplicationIcon>uevr.ico</ApplicationIcon>
+    <ApplicationIcon>..\assets\UU3D.ico</ApplicationIcon>
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
     <Product>$(AssemblyName)</Product>
     <Authors>praydog</Authors>
@@ -26,11 +26,6 @@
     <None Remove="FilteredExecutables.json" />
     <None Remove="github.png" />
     <None Remove="UEVR.png" />
-    <None Remove="UEVR2.png" />
-  </ItemGroup>
-
-  <ItemGroup>
-    <Content Include="uevr.ico" />
   </ItemGroup>
 
   <ItemGroup>
@@ -49,7 +44,8 @@
     <Resource Include="discord.png" />
     <Resource Include="donate.png" />
     <Resource Include="github.png" />
-    <Resource Include="UEVR2.png" />
+    <Resource Include="..\assets\UU3D.ico" Link="assets\UU3D.ico" />
+    <Resource Include="..\assets\UU3D-mark-64.png" Link="assets\UU3D-mark-64.png" />
   </ItemGroup>
 
   <Target Name="PreBuild" BeforeTargets="PreBuildEvent">
