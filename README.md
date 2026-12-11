@@ -1,8 +1,18 @@
 ![UU3D - Unreal Universal 3D](assets/UU3D-banner.png)
 
-# UEVR.Frontend
+# UU3D Injector
 
-The frontend injector for the UEVR mod. Does not contain the actual mod itself.
+The launcher and injector for [UU3D (Unreal Universal 3D)](https://github.com/oneup03/UU3D), which adds stereoscopic 3D output to Unreal Engine games. This repository only holds the launcher, `UU3DInjector.exe`; the mod itself is the UU3D backend.
+
+It is a fork of praydog's [UEVR frontend](https://github.com/praydog/uevr-frontend).
+
+## Use
+
+Keep `UU3DInjector.exe` in the UU3D folder, next to `UEVRBackend.dll` (the Legacy backend; the Modern backend is `modern\UEVRBackend.dll`). Start the game, select it in the launcher and press Inject. Each game remembers whether it uses the Legacy or the Modern backend. Game profiles and logs are in `%APPDATA%\UU3D\<game exe name>\`.
+
+## Building
+
+`dotnet publish UEVR/UEVR.csproj -c Release` with the .NET 6 SDK or newer. Python must be on the PATH (a pre-build step runs `UEVR/hash_executables.py`). The single-file `UU3DInjector.exe` ends up in `UEVR/bin/Release/net6.0-windows/win-x64/publish/`.
 
 ## Command line
 
