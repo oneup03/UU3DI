@@ -265,7 +265,7 @@ namespace UEVR {
         "LeiaSR: glasses-free Leia/Dimenco panels (needs a running SRService; falls back to Side by Side).\n" +
         "Frame Packed 720p60/1080p24/1080p60: HDMI 1.4 '3D' for 3D TVs - emits Top-and-Bottom with the blanking gap and auto-applies the matching display timing.\n" +
         "Dual Display (Flip): one eye to each of two side-by-side monitors (Flip mirrors the left eye).\n" +
-        "Katanga: publishes the pair as a shared texture for VR/Frame-Sequential viewers; forces a normal window.\n" +
+        "Katanga: publishes the pair as a shared texture for VR/Frame-Sequential viewers; the game window shows a left-eye preview.\n" +
         "Anaglyph (Red/Cyan, Green/Magenta, Blue/Amber + Dubois/Deghosted/Compromise): colored 3D glasses on any screen.";
 
         public static string VR_Flat3D_RenderResolution =
