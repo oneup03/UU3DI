@@ -12,7 +12,7 @@
         TextOptions.TextRenderingMode="Auto"
         FontFamily="{DynamicResource MaterialDesignFont}"
         Background="#FF1A1B1C"
-        SizeToContent="WidthAndHeight" ResizeMode="NoResize" Icon="/UEVR2.png"
+        SizeToContent="WidthAndHeight" ResizeMode="NoResize" Icon="/assets/UU3D.ico"
         WindowStartupLocation="CenterScreen"
         WindowStyle="None"
         Title="Prompt" Height="200" Width="400">
